@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import platform.Foundation.NSUserDefaults
 
-private class IosPrefs : CairnPrefs {
+private class ApplePrefs : CairnPrefs {
     private val defaults = NSUserDefaults.standardUserDefaults
 
     override fun getBoolean(key: String, default: Boolean): Boolean {
@@ -22,4 +22,4 @@ private class IosPrefs : CairnPrefs {
 }
 
 @Composable
-internal actual fun rememberCairnPrefs(): CairnPrefs = remember { IosPrefs() }
+internal actual fun rememberCairnPrefs(): CairnPrefs = remember { ApplePrefs() }

@@ -2,7 +2,6 @@ package com.darkrockstudios.cairn.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.darkrockstudios.cairn.catalog.CairnApp
 import com.darkrockstudios.cairn.catalog.InstallSource
 import java.awt.Desktop
 import java.net.URI
@@ -25,12 +24,7 @@ internal actual fun rememberUrlOpener(): UrlOpener = remember {
 }
 
 @Composable
-internal actual fun rememberAppAvailability(): AppAvailability = remember {
-    object : AppAvailability {
-        override fun isInstalled(app: CairnApp): Boolean = false
-        override fun launch(app: CairnApp): Boolean = false
-    }
-}
+internal actual fun rememberAppAvailability(): AppAvailability = NoAppAvailability
 
 @Composable
 internal actual fun rememberInstallSource(): InstallSource = InstallSource.None

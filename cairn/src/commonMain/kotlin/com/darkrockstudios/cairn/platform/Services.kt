@@ -17,6 +17,12 @@ internal interface AppAvailability {
     fun launch(app: CairnApp): Boolean
 }
 
+/** For platforms with no way to detect or launch other apps. */
+internal object NoAppAvailability : AppAvailability {
+    override fun isInstalled(app: CairnApp): Boolean = false
+    override fun launch(app: CairnApp): Boolean = false
+}
+
 internal fun interface SharePresenter {
     fun share(text: String)
 }
