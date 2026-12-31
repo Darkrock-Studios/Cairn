@@ -8,16 +8,20 @@ import platform.AVFAudio.AVAudioFormat
 import platform.AVFAudio.AVAudioPCMBuffer
 import platform.AVFAudio.AVAudioPCMFormatFloat32
 import platform.AVFAudio.AVAudioPlayerNode
+import platform.AVFAudio.AVAudioPlayerNodeBufferInterrupts
 import platform.AVFAudio.AVAudioPlayerNodeBufferLoops
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * AVAudioEngine playback. A small rotation of player nodes lets one-shots
  * overlap. [prepareSession] runs before each engine start.
  *
- * An engine stops itself when the output device changes, and playing a node on
- * a stopped engine raises an NSException that Kotlin can't catch. So every play
- * goes through [runningOutput], which replaces a stopped engine; a new one also
- * picks up the new device's format.
+ * An engine stops itself when the output device changes, at any moment, and
+ * `play()` on a stopped engine raises an NSException that Kotlin can't catch.
+ * So `play()` is called only right after a start, and the nodes then stay
+ * playing: scheduling a buffer is safe either way. [runningOutput] replaces a
+ * stopped engine, which also picks up the new device's format.
  */
 @OptIn(ExperimentalForeignApi::class)
 internal class ApplePcmPlayer(private val prepareSession: () -> Unit = {}) : PcmPlayer {
@@ -29,10 +33,13 @@ internal class ApplePcmPlayer(private val prepareSession: () -> Unit = {}) : Pcm
         val nodes get() = shotNodes + loopNode
 
         fun playLoop(buffer: AVAudioPCMBuffer) {
-            loopNode.stop()
             loopNode.volume = 0f
-            loopNode.play()
-            loopNode.scheduleBuffer(buffer, null, AVAudioPlayerNodeBufferLoops, null)
+            loopNode.scheduleBuffer(
+                buffer,
+                atTime = null,
+                options = AVAudioPlayerNodeBufferLoops or AVAudioPlayerNodeBufferInterrupts,
+                completionHandler = null,
+            )
         }
 
         fun stop() {
@@ -49,11 +56,17 @@ internal class ApplePcmPlayer(private val prepareSession: () -> Unit = {}) : Pcm
     )
     private var output: Output? = null
     private var loopBuffer: AVAudioPCMBuffer? = null
+    private var lastStart: TimeSource.Monotonic.ValueTimeMark? = null
 
-    /** Null when there is nothing to play through. */
+    /**
+     * Null when there is nothing to play through. Starts are spaced out: the hum
+     * asks on every frame.
+     */
     private fun runningOutput(): Output? {
         output?.let { if (it.engine.running) return it }
         output = null
+        lastStart?.let { if (it.elapsedNow() < RESTART_INTERVAL) return null }
+        lastStart = TimeSource.Monotonic.markNow()
         prepareSession()
 
         val engine = AVAudioEngine()
@@ -65,6 +78,7 @@ internal class ApplePcmPlayer(private val prepareSession: () -> Unit = {}) : Pcm
             engine.connect(node, engine.mainMixerNode, format)
         }
         if (!engine.startAndReturnError(null)) return null
+        fresh.nodes.forEach { it.play() }
         loopBuffer?.let(fresh::playLoop)
         output = fresh
         return fresh
@@ -75,7 +89,6 @@ internal class ApplePcmPlayer(private val prepareSession: () -> Unit = {}) : Pcm
         val buffer = toBuffer(samples) ?: return
         val node = output.shotNodes[output.shotIndex]
         output.shotIndex = (output.shotIndex + 1) % output.shotNodes.size
-        if (!node.playing) node.play()
         node.scheduleBuffer(buffer, null)
     }
 
@@ -86,12 +99,14 @@ internal class ApplePcmPlayer(private val prepareSession: () -> Unit = {}) : Pcm
     }
 
     override fun setLoopGain(gain: Float) {
+        val output = if (gain > 0f && loopBuffer != null) runningOutput() else output
         output?.loopNode?.volume = gain.coerceIn(0f, 1f)
     }
 
     override fun stopLoop() {
         loopBuffer = null
-        output?.loopNode?.stop()
+        // Muted, not stopped: a stopped node would need play() again.
+        output?.loopNode?.volume = 0f
     }
 
     override fun unlock() = Unit
@@ -100,6 +115,7 @@ internal class ApplePcmPlayer(private val prepareSession: () -> Unit = {}) : Pcm
         loopBuffer = null
         output?.stop()
         output = null
+        lastStart = null
     }
 
     private fun toBuffer(samples: FloatArray): AVAudioPCMBuffer? {
@@ -108,5 +124,9 @@ internal class ApplePcmPlayer(private val prepareSession: () -> Unit = {}) : Pcm
         samples.forEachIndexed { i, v -> channel[i] = v }
         buffer.frameLength = samples.size.toUInt()
         return buffer
+    }
+
+    private companion object {
+        val RESTART_INTERVAL = 1.seconds
     }
 }
