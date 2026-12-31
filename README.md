@@ -18,7 +18,8 @@ Studios applications: the app catalog, branding, and links are baked in. The
 studio's about screen — but the Dark Rock Studios name, logo, and app icons
 are not openly licensed (see [NOTICE](NOTICE)).
 
-- Targets: Android, iOS (arm64 + simulator), Desktop (JVM), WebAssembly
+- Targets: Android, iOS (arm64 + simulator), Desktop (JVM), macOS (Kotlin/Native,
+  Apple silicon, experimental), WebAssembly
 - Zero third-party dependencies, zero permissions, zero network requests
 - Design spec and interaction prototype live in the AboutDarkrock workspace
 
@@ -84,6 +85,12 @@ Or as a standalone destination: `CairnAboutScreen(config, onClose = { ... })`.
   from the screen's footer (persisted).
 - **Sensors**: accelerometer only, permissionless on both platforms, sampled
   ~30Hz strictly while the screen is visible.
+- **Native macOS**: set `org.jetbrains.compose.experimental.macos.enabled=true`
+  in `gradle.properties`. Cairn's fonts and strings are read from
+  `Contents/Resources/compose-resources/`. The Compose plugin's
+  `nativeApplication` packaging copies them there; a bare executable has none,
+  and opening Cairn throws `MissingResourceException`. No tilt, share sheet or
+  installed-app detection.
 
 ## Development
 
@@ -92,6 +99,7 @@ Or as a standalone destination: `CairnAboutScreen(config, onClose = { ... })`.
 ./gradlew :sampleApp:wasmJsBrowserDevelopmentRun   # browser sample
 ./gradlew :androidApp:installDebug            # Android sample
 ./gradlew :cairn:desktopTest                  # tests + render previews (build/preview/*.png)
+./gradlew :cairn:macosArm64Test               # native macOS tests (Mac only)
 ./gradlew :sampleApp:updateDemo               # rebuild the GitHub Pages demo in docs/
 ```
 

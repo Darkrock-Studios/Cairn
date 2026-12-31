@@ -15,13 +15,14 @@ jobs:
     strategy:
       matrix:
         include:
-          # Tests + all local targets (desktop, android, wasm) and the iOS
+          # Tests + all local targets (desktop, android, wasm) and the Apple
           # klibs — Apple targets compile (not link) fine on Linux.
-          - target: "check :cairn:compileKotlinIosArm64 :cairn:compileKotlinIosSimulatorArm64"
+          - target: "check :cairn:compileKotlinIosArm64 :cairn:compileKotlinIosSimulatorArm64 :cairn:compileKotlinMacosArm64"
             os: ubuntu-latest
           # Real framework link of the sample, so iOS breakage surfaces on
-          # every push instead of at release time.
-          - target: ":sampleApp:linkDebugFrameworkIosSimulatorArm64"
+          # every push instead of at release time. The macOS tests also
+          # link and run only on a Mac.
+          - target: ":sampleApp:linkDebugFrameworkIosSimulatorArm64 :cairn:macosArm64Test"
             os: macos-latest
     runs-on: ${{ matrix.os }}
 
